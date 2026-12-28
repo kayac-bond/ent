@@ -6,6 +6,7 @@ package sql
 
 import (
 	"context"
+	"database/sql/driver"
 	"math"
 	"testing"
 
@@ -101,6 +102,7 @@ func TestNullUint64(t *testing.T) {
 	}{
 		{in: nil},
 		{in: int64(42), want: 42, valid: true},
+		{in: int64(math.MaxInt64), want: math.MaxInt64, valid: true},
 		{in: uint64(math.MaxUint64), want: math.MaxUint64, valid: true},
 		{in: uint64(math.MaxInt64 + 1), want: math.MaxInt64 + 1, valid: true},
 		{in: []byte("18446744073709551615"), want: math.MaxUint64, valid: true},
@@ -112,10 +114,15 @@ func TestNullUint64(t *testing.T) {
 		require.Equal(t, tt.want, n.Uint64)
 		v, err := n.Value()
 		require.NoError(t, err)
-		if tt.valid {
-			require.Equal(t, tt.want, v)
-		} else {
+		switch {
+		case !tt.valid:
 			require.Nil(t, v)
+		case tt.want <= math.MaxInt64:
+			// Values that fit in int64 are accepted by all drivers.
+			require.Equal(t, int64(tt.want), v)
+			require.True(t, driver.IsValue(v))
+		default:
+			require.Equal(t, tt.want, v)
 		}
 	}
 	// Negative values are wrapped around, similar to scanning into NullInt64 and converting to uint64.

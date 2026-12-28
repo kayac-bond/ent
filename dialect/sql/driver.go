@@ -10,6 +10,7 @@ import (
 	"database/sql/driver"
 	"errors"
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 
@@ -293,10 +294,16 @@ func (n *NullUint64) Scan(value any) error {
 
 // Value implements the driver.Valuer interface.
 func (n NullUint64) Value() (driver.Value, error) {
-	if !n.Valid {
+	switch {
+	case !n.Valid:
 		return nil, nil
+	case n.Uint64 <= math.MaxInt64:
+		// Unlike uint64, int64 is a valid driver.Value and accepted by all drivers.
+		return int64(n.Uint64), nil
+	default:
+		// Accepted only by drivers that support unsigned values (e.g. MySQL).
+		return n.Uint64, nil
 	}
-	return n.Uint64, nil
 }
 
 // NullScanner implements the sql.Scanner interface such that it
